@@ -6,6 +6,7 @@ import 'package:nammawave/common/searchbar.dart';
 import 'package:nammawave/controller/locationcontroller.dart';
 import 'package:nammawave/old/home/widgets/categorychip.dart';
 import 'package:nammawave/old/home/widgets/nammaappbarwidget.dart';
+import 'package:nammawave/screens/eventdetailsscreen/eventdetailsscreen.dart' hide EventBadge;
 import 'package:nammawave/screens/homescreen/widgets/categorychip.dart';
 import 'package:nammawave/screens/homescreen/widgets/happeningtonightwidget.dart';
 import 'package:nammawave/screens/homescreen/widgets/homebottomsection.dart';
@@ -14,7 +15,7 @@ import 'package:nammawave/screens/homescreen/widgets/publiceventsnearbuwidget.da
 import 'package:nammawave/screens/homescreen/widgets/rsvpcard.dart';
 import 'package:nammawave/screens/homescreen/widgets/socialfilterrow.dart';
 import 'package:nammawave/screens/homescreen/widgets/suggestionstrip.dart';
-import 'package:nammawave/themes/apptheme.dart';
+import 'package:nammawave/themes/apptheme.dart' hide AppColors;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -59,6 +60,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final locationController = Get.find<LocationController>();
     final size = MediaQuery.of(context).size;
+    const attendees = [
+  AttendeePreview(
+    name: "Rahul Sharma",
+    avatarUrl: "https://randomuser.me/api/portraits/men/1.jpg",
+  ),
+  AttendeePreview(
+    name: "Priya Singh",
+    avatarUrl: "https://randomuser.me/api/portraits/women/2.jpg",
+  ),
+  AttendeePreview(
+    name: "Amit Verma",
+    avatarUrl: "https://randomuser.me/api/portraits/men/3.jpg",
+  ),
+];
 
     return Scaffold(
       body: Stack(
@@ -297,8 +312,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     const SizedBox(height: 16),
                     happeningTonight(
                       onSeeAll: () {},
-                      onEventTap: (event) => print(event.title),
-                      events: const [
+                      // From happeningTonight or publicEventsNearby:
+                      onEventTap: (event) => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => EventDetailScreen(
+                            event: EventDetailData(
+                              title: event.title,
+                              imageUrl: event.imageUrl,
+                              location: event.location,
+                              fullAddress: event.location,
+                              date: event.time,
+                              time: '',
+                              interestedCount: event.interestedCount,
+                              goingCount: event.interestedCount,
+                              hostName: '',
+                              hostImageUrl: '',
+                              description: '',
+                              tags: ["Gym","Music","Dance"],
+                              attendees: [...attendees],
+                              // ... map your fields
+                            ),
+                          ),
+                        ),
+                      ),
+                      events: [
                         EventCardData(
                           title: 'Karaoke Night',
                           imageUrl:
@@ -495,7 +533,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       onExpandSearch: () {},
                     ),
                     const SizedBox(height: 16),
-
                   ],
                 ),
               ),

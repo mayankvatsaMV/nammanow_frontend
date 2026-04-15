@@ -1,129 +1,145 @@
-// import 'dart:convert';
-// import 'package:google_sign_in/google_sign_in.dart';
-// import 'package:http/http.dart' as http;
-// import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-// import 'package:jwt_decoder/jwt_decoder.dart';
-
-// class AuthService {
-//   final GoogleSignIn _googleSignIn = GoogleSignIn(
-//     scopes: ['email'],
-//     serverClientId:
-//         '111937339877-4ebd46etvl3qv3ebv5ko9e0m3cp6km60.apps.googleusercontent.com',
-//   );
-
-//   final FlutterSecureStorage _storage = const FlutterSecureStorage();
-
-//   // 🔥 LOGIN METHOD
-//   Future<void> signInWithGoogle() async {
-//     try {
-//       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-
-//       if (googleUser == null) return;
-
-//       final GoogleSignInAuthentication googleAuth =
-//           await googleUser.authentication;
-
-//       final String? idToken = googleAuth.idToken;
-
-//       final response = await http.post(
-//         Uri.parse("https://nammanow-backend.onrender.com/auth/google"),
-//         headers: {"Content-Type": "application/json"},
-//         body: jsonEncode({"idToken": idToken}),
-//       );
-
-//       final data = jsonDecode(response.body);
-
-//       if (response.statusCode == 200) {
-//         await _storage.write(key: "token", value: data["token"]);
-//         print("Login Success");
-//       } else {
-//         print("Login Failed");
-//       }
-//     } catch (e) {
-//       print("Error: $e");
-//     }
-//   }
-
-//   // 🔥 CHECK LOGIN STATUS
-//   Future<bool> isLoggedIn() async {
-//     final token = await _storage.read(key: "token");
-
-//     if (token == null) return false;
-
-//     // Check expiry
-//     bool isExpired = JwtDecoder.isExpired(token);
-
-//     return !isExpired;
-//   }
-
-//   // 🔥 GET TOKEN
-//   Future<String?> getToken() async {
-//     return await _storage.read(key: "token");
-//   }
-
-//   // 🔥 LOGOUT
-//   Future<void> logout() async {
-//     await _googleSignIn.signOut();
-//     await _storage.delete(key: "token");
-//   }
-// }
-
 import 'dart:convert';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:jwt_decoder/jwt_decoder.dart';
 
 class AuthService {
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    scopes: ['email'],
-    serverClientId:
-        '111937339877-4ebd46etvl3qv3ebv5ko9e0m3cp6km60.apps.googleusercontent.com',
-  );
+  static const String baseUrl = "http://100.55.20.124:8080";
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
-  /// 🔥 LOGIN
-  Future<void> signInWithGoogle() async {
-    final GoogleSignInAccount? googleUser =
-        await _googleSignIn.signIn();
+  /// ================= STORAGE KEYS =================
+  static const String accessKey = "access_token";
+  static const String refreshKey = "refresh_token";
 
-    if (googleUser == null) return;
-
-    final googleAuth = await googleUser.authentication;
-
-    final response = await http.post(
-      Uri.parse("https://nammanow-backend.onrender.com/auth/google"),
+  /// 📝 SIGNUP
+  Future<Map<String, dynamic>> signup(String email, String password) async {
+    final res = await http.post(
+      Uri.parse("$baseUrl/auth/signup"),
       headers: {"Content-Type": "application/json"},
-      body: jsonEncode({"idToken": googleAuth.idToken}),
+      body: jsonEncode({
+        "email": email,
+        "password": password,
+      }),
     );
 
-    final data = jsonDecode(response.body);
+    return _handleResponse(res);
+  }
 
-    if (response.statusCode == 200) {
-      await _storage.write(key: "token", value: data["token"]);
-    } else {
-      throw Exception("Login failed");
-    }
+  /// 🔐 LOGIN
+  Future<Map<String, dynamic>> login(String email, String password) async {
+    final res = await http.post(
+      Uri.parse("$baseUrl/auth/login"),
+      headers: {"Content-Type": "application/json"},
+      body: jsonEncode({
+        "email": email,
+        "password": password,
+      }),
+    );
+
+    final data = _handleResponse(res);
+
+    /// ✅ SAVE BOTH TOKENS
+    await saveTokens(
+      data["access_token"],
+      data["refresh_token"],
+    );
+
+    return data;
+  }
+
+  /// 💾 SAVE BOTH TOKENS
+  Future<void> saveTokens(String access, String refresh) async {
+    await _storage.write(key: accessKey, value: access);
+    await _storage.write(key: refreshKey, value: refresh);
+  }
+
+  /// 🎟 GET ACCESS TOKEN
+  Future<String?> getAccessToken() async {
+    return await _storage.read(key: accessKey);
+  }
+
+  /// 🔄 GET REFRESH TOKEN
+  Future<String?> getRefreshToken() async {
+    return await _storage.read(key: refreshKey);
   }
 
   /// 🔐 CHECK LOGIN
   Future<bool> isLoggedIn() async {
-    final token = await _storage.read(key: "token");
+    final token = await getAccessToken();
 
     if (token == null) return false;
 
     return !JwtDecoder.isExpired(token);
   }
 
-  /// 🎟 GET TOKEN
-  Future<String?> getToken() async {
-    return await _storage.read(key: "token");
-  }
-
   /// 🚪 LOGOUT
   Future<void> logout() async {
-    await _googleSignIn.signOut();
-    await _storage.delete(key: "token");
+    await _storage.delete(key: accessKey);
+    await _storage.delete(key: refreshKey);
+  }
+
+  /// ================= 🔄 REFRESH TOKEN =================
+
+  Future<String?> refreshAccessToken() async {
+    final refreshToken = await getRefreshToken();
+
+    if (refreshToken == null) return null;
+
+    /// If refresh also expired → logout
+    if (JwtDecoder.isExpired(refreshToken)) {
+      await logout();
+      return null;
+    }
+
+    try {
+      final res = await http.post(
+        Uri.parse("$baseUrl/auth/refresh"),
+        headers: {"Content-Type": "application/json"},
+        body: jsonEncode({
+          "refresh_token": refreshToken,
+        }),
+      );
+
+      final data = _handleResponse(res);
+
+      final newAccess = data["access_token"];
+
+      /// Save new access token
+      await _storage.write(key: accessKey, value: newAccess);
+
+      return newAccess;
+    } catch (e) {
+      await logout();
+      return null;
+    }
+  }
+
+  /// ================= 🧠 GET VALID TOKEN =================
+
+  Future<String?> getValidAccessToken() async {
+    final token = await getAccessToken();
+
+    if (token == null) return null;
+
+    /// If still valid → return
+    if (!JwtDecoder.isExpired(token)) {
+      return token;
+    }
+
+    /// If expired → refresh
+    return await refreshAccessToken();
+  }
+
+  /// ================= COMMON =================
+
+  Map<String, dynamic> _handleResponse(http.Response res) {
+    final data = jsonDecode(res.body);
+
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return data;
+    } else {
+      throw Exception(data["error"] ?? "Something went wrong");
+    }
   }
 }

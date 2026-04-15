@@ -18,7 +18,7 @@ class LandingScreen extends StatelessWidget {
     AdvancedMapScreen(),
     CreateEventScreen(),
     MyEventsScreen(),
-    ProfileScreen(),
+    // ProfileScreen(),
   ];
 
   @override

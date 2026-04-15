@@ -10,7 +10,7 @@ void main() {
   runApp(const MyApp());
   Get.put(LandingController());
   Get.put(LocationController());
-  Get.put(ProfileController());
+  // Get.put(ProfileController());
   Get.put(AuthController());
 }
 

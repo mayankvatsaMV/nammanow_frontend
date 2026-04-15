@@ -3,8 +3,9 @@ import 'package:nammawave/controller/authcontroller.dart';
 import 'package:nammawave/controller/locationcontroller.dart';
 import 'package:nammawave/screens/authscreen/authscreen.dart';
 import 'package:nammawave/screens/landingscreen/widgets/screens/landingscreen.dart';
-import 'package:nammawave/screens/onboardingscreen/screens/onboarding_router.dart';
+import 'package:nammawave/screens/onboardingscreen/screens/onboardingscreen.dart';
 import 'package:nammawave/services/profilescreen/profile_local_storage_service.dart';
+import 'package:nammawave/services/profileservcies/profileservice.dart';
 import 'package:nammawave/services/splashscreen/locationservice.dart';
 
 class SplashController extends GetxController {
@@ -35,7 +36,9 @@ class SplashController extends GetxController {
       await _authController.checkLoginStatus();
 
       /// 3️⃣ Check Local Profile
-      final storedProfile = await ProfileStorageService.getProfile();
+      // final storedProfile = await ProfileStorageService.getProfile();
+      final storedProfile=await ProfileService().getProfile();
+
 
       isLoading.value = false;
 
@@ -45,9 +48,9 @@ class SplashController extends GetxController {
       if (!isLoggedIn) {
         // Not logged in → show login screen
         Get.offAll(() => const LoginScreen());
-      } else if (storedProfile == null) {
+      } else if (storedProfile.fullName =="") {
         // Logged in but no profile → onboarding
-        Get.offAll(() => OnboardingRouter());
+        Get.offAll(() => OnboardingScreen(onComplete: () => Get.offAll(() => LandingScreen()),));
       } else {
         // Logged in + profile exists → landing
         Get.offAll(() => LandingScreen());
